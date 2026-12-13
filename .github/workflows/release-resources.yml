@@ -47,7 +47,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          repository: weq-devs/WeQ
+          repository: ${{ github.repository_owner }}/WeQ
           ref: dev
           path: .tools/WeQ
           persist-credentials: false
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@v6
         if: ${{ env.PACKS != 'market-emoji' }}
         with:
-          repository: weq-devs/nt_helper
+          repository: ${{ github.repository_owner }}/nt_helper
           ref: ${{ inputs.dress_source }}
           token: ${{ secrets.NT_HELPER_TOKEN }}
           path: .private-dress

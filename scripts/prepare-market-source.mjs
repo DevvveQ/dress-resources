@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { inspectMarketCsv, MAX_MARKET_BYTES } from './market-csv.mjs';
 import { isMinimumWeqVersion } from './min-weq-version.mjs';
 
-const repo = 'weq-devs/dress-resources';
+const repo = process.env.GITHUB_REPOSITORY ?? 'DevvveQ/dress-resources';
 const releases = `https://github.com/${repo}/releases/download`;
 const seed = new URL('../resources/market-seed.csv.gz', import.meta.url);
 

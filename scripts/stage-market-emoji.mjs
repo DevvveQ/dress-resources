@@ -31,6 +31,7 @@ const sourceVersion = sha256(JSON.stringify([sha256(csvBytes), minWeqVersion]));
 const tag = `market-emoji-${sourceVersion.slice(0, 20)}`;
 const asset = {
   name,
+  // 过渡期保留 weq-devs 前缀，确保已发布旧版 WeQ 客户端验签通过；新版客户端会自动归一化为 DevvveQ。
   url: `https://github.com/weq-devs/dress-resources/releases/download/${tag}/${name}`,
   sizeBytes: data.length,
   sha256: digest,

@@ -74,6 +74,7 @@ export async function stageDressIndex({ source, output, minWeqVersion, hexKey })
     tag,
     keyId,
     format,
+    // 过渡期保留 weq-devs 前缀，确保已发布旧版 WeQ 客户端验签通过；新版客户端会自动归一化为 DevvveQ。
     baseUrl: `https://github.com/weq-devs/dress-resources/releases/download/${tag}`,
     parts,
   };

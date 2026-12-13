@@ -7,7 +7,7 @@ const descriptors = {
   dress: 'enhancement-dress-v2.json',
   'market-emoji': 'enhancement-market-emoji.json',
 };
-const repository = 'weq-devs/dress-resources';
+const repository = process.env.GITHUB_REPOSITORY ?? 'DevvveQ/dress-resources';
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 function run(args) {
   return execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 8 * 1024 ** 2 });

@@ -39,7 +39,7 @@ jobs:
       - name: Checkout shared release tools
         uses: actions/checkout@v6
         with:
-          repository: weq-devs/WeQ
+          repository: ${{ github.repository_owner }}/WeQ
           ref: dev
           path: .tools/WeQ
           persist-credentials: false
@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$NATIVE_TAG" =~ ^nt-helper-[a-zA-Z0-9._-]+$ ]] || exit 1
-          gh release download "$NATIVE_TAG" --repo weq-devs/nt_helper_release \
+          gh release download "$NATIVE_TAG" --repo "${{ github.repository_owner }}/nt_helper_release" \
             --pattern manifest.json --pattern 'dress-*.dat' --dir .cache/native
       - name: Verify and stage indexes
         id: stage
