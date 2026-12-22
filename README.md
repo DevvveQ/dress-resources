@@ -4,7 +4,7 @@
 
 ## 两包的数据来源
 
-- **装扮离线索引** 由维护者在已登录 QQ 的环境采集三份 `*_resources`，存入私有 `weq-devs/nt_helper`。统一工作流读取明确的私有仓提交，将记录压缩并加密成 `dress-*.dat`，生成 `enhancement-dress-v2.json`，发布为 `dress-index-*`。清单的 `keyId` 对应客户端 native 中已内置的密钥，持续采集可独立发布。
+- **装扮离线索引** 由维护者在已登录 QQ 的环境采集三份 `*_resources`，存入私有 `DevvveQ/nt_helper`。统一工作流读取明确的私有仓提交，将记录压缩并加密成 `dress-*.dat`，生成 `enhancement-dress-v2.json`，发布为 `dress-index-*`。清单的 `keyId` 对应客户端 native 中已内置的密钥，持续采集可独立发布。
 - **商城表情目录** 使用 `market.csv.gz` 和 `enhancement-market-emoji.json`，发布为 `market-emoji-*`。首次从仓内的 `resources/market-seed.csv.gz` 开始，后续读取最新签名索引并下载已校验的目录，然后从实际最大包 ID 继续采集。原始工作 CSV 放在 `.cache/`。
 
 ## 预检与发布
