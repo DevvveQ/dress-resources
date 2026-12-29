@@ -69,11 +69,11 @@ jobs:
         run: node .tools/WeQ/scripts/publish-release-feed.mjs --check-key
       - name: Mint nt_helper read token via GitHub App
         id: nt_helper_app_token
-        if: ${{ env.PACKS != 'market-emoji' && (vars.NT_HELPER_APP_CLIENT_ID != '' || secrets.NT_HELPER_APP_CLIENT_ID != '') }}
+        if: ${{ env.PACKS != 'market-emoji' && vars.NT_HELPER_APP_CLIENT_ID != '' }}
         continue-on-error: ${{ github.event_name == 'schedule' }}
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ vars.NT_HELPER_APP_CLIENT_ID || secrets.NT_HELPER_APP_CLIENT_ID }}
+          client-id: ${{ vars.NT_HELPER_APP_CLIENT_ID }}
           private-key: ${{ secrets.NT_HELPER_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: nt_helper
