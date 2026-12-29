@@ -1,40 +1,19 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import { inspectMarketCsv, MAX_MARKET_BYTES } from './market-csv.mjs';
 import { isMinimumWeqVersion } from './min-weq-version.mjs';
+import { defaultRepository, readAsset, readResourceFeed } from './resource-feed.mjs';
 
-const repo = process.env.GITHUB_REPOSITORY ?? 'DevvveQ/dress-resources';
+const repo = defaultRepository();
 const releases = `https://github.com/${repo}/releases/download`;
 const seed = new URL('../resources/market-seed.csv.gz', import.meta.url);
 
-async function readAsset(url, limit, missingOk = false) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(90_000) });
-  if (missingOk && res.status === 404) return null;
-  if (!res.ok || !res.body) throw new Error(`目录来源下载失败（HTTP ${res.status}）`);
-  const chunks = [];
-  let bytes = 0;
-  for await (const chunk of res.body) {
-    bytes += chunk.length;
-    if (bytes > limit) throw new Error('目录来源超出允许的长度');
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-}
-
 async function previousCatalog(tools) {
-  const network = join(resolve(tools), 'packages/network/src');
-  const { FEED_ASSET, RESOURCE_FEED_TAG, verifyReleaseIndex } =
-    await import(pathToFileURL(join(network, 'release_metadata.mjs')).href);
-  const bytes = await readAsset(`${releases}/${RESOURCE_FEED_TAG}/${FEED_ASSET}`, 8 * 1024 ** 2, true);
-  if (!bytes) return null;
-  const publicKeys = JSON.parse(await readFile(join(network, 'release_keys.json'), 'utf8'));
-  const index = verifyReleaseIndex(JSON.parse(bytes), repo, publicKeys);
-  if (index.kind !== 'resource-release-index') throw new Error('资源更新索引类型不匹配');
-  const entry = index.releases.find((release) => release.track === 'market-emoji' && !release.prerelease);
+  const index = await readResourceFeed(tools, repo);
+  const entry = index?.releases.find((release) => release.track === 'market-emoji' && !release.prerelease);
   if (!entry) return null;
   const asset = entry.assets.find((asset) => asset.name === 'market.csv.gz');
   if (!asset || asset.size > MAX_MARKET_BYTES) throw new Error('已发布表情目录资产无效');

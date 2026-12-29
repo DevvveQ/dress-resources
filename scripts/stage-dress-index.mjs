@@ -11,6 +11,14 @@ const magic = Buffer.from('NTDR\x02');
 const maxRecords = 256 * 1024 ** 2;
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
+export function gitBlobSha1(raw) {
+  return createHash('sha1').update(`blob ${raw.length}\0`).update(raw).digest('hex');
+}
+
+export function computeSourceBlobVersion(keyId, minWeqVersion, blobIds) {
+  return sha256(JSON.stringify([keyId, minWeqVersion, blobIds]));
+}
+
 function assertRecordFrames(raw) {
   let at = 0;
   while (at + 4 <= raw.length) {
@@ -51,6 +59,7 @@ export async function stageDressIndex({ source, output, minWeqVersion, hexKey })
   const keyId = sha256(key).slice(0, 32);
   const parts = {};
   const inputIds = [];
+  const blobIds = [];
   await mkdir(output);
   for (const kind of kinds) {
     const path = join(source, `${kind}_resources`);
@@ -60,6 +69,7 @@ export async function stageDressIndex({ source, output, minWeqVersion, hexKey })
     const raw = await readFile(path);
     assertRecordFrames(raw);
     inputIds.push([kind, sha256(raw)]);
+    blobIds.push([kind, gitBlobSha1(raw)]);
     const packed = encrypt(raw, kind, key, keyId);
     if (packed.length > 64 * 1024 ** 2) throw new Error(`装扮索引过大：${kind}`);
     const asset = `dress-${kind}.dat`;
@@ -67,6 +77,7 @@ export async function stageDressIndex({ source, output, minWeqVersion, hexKey })
     await writeFile(join(output, asset), packed);
   }
   const sourceVersion = sha256(JSON.stringify([keyId, minWeqVersion, inputIds]));
+  const sourceBlobVersion = computeSourceBlobVersion(keyId, minWeqVersion, blobIds);
   const tag = `dress-index-${sourceVersion.slice(0, 20)}`;
   const format = 'ntdr-v2';
   const manifest = {
@@ -94,6 +105,7 @@ export async function stageDressIndex({ source, output, minWeqVersion, hexKey })
   await writeFile(join(output, 'enhancement-dress-v2.json'), JSON.stringify({
     schemaVersion: 1,
     sourceVersion,
+    sourceBlobVersion,
     packs: [pack],
   }, null, 2) + '\n');
   return tag;

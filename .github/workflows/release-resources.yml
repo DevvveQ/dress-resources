@@ -13,7 +13,7 @@ on:
         options: [both, dress, market-emoji]
         default: both
       dress_source:
-        description: 装扮采集产物所在的私有 nt_helper 完整提交 SHA
+        description: 装扮采集产物所在的私有 nt_helper 完整提交 SHA（留空则取 main 最新采集提交）
         required: false
       refresh_market:
         description: 从最近发布的目录继续采集
@@ -40,7 +40,7 @@ jobs:
     permissions:
       contents: write
     env:
-      PACKS: ${{ github.event_name == 'schedule' && 'market-emoji' || inputs.packs }}
+      PACKS: ${{ github.event_name == 'schedule' && 'both' || inputs.packs }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -52,20 +52,6 @@ jobs:
           path: .tools/WeQ
           persist-credentials: false
           submodules: recursive
-      - name: Validate dress source commit
-        if: ${{ env.PACKS != 'market-emoji' }}
-        env:
-          DRESS_SOURCE: ${{ inputs.dress_source }}
-        run: '[[ "$DRESS_SOURCE" =~ ^[a-f0-9]{40}$ ]]'
-      - uses: actions/checkout@v6
-        if: ${{ env.PACKS != 'market-emoji' }}
-        with:
-          repository: ${{ github.repository_owner }}/nt_helper
-          ref: ${{ inputs.dress_source }}
-          token: ${{ secrets.NT_HELPER_TOKEN }}
-          path: .private-dress
-          persist-credentials: false
-          sparse-checkout: resources/dress
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -80,10 +66,46 @@ jobs:
         env:
           WEQ_RELEASE_SIGNING_KEY: ${{ secrets.WEQ_RELEASE_SIGNING_KEY }}
         run: node .tools/WeQ/scripts/publish-release-feed.mjs --check-key
-      - name: Stage dress index
+      - name: Check dress source updates
+        id: check_dress
         if: ${{ env.PACKS != 'market-emoji' }}
+        continue-on-error: ${{ github.event_name == 'schedule' }}
         env:
+          DRESS_SOURCE: ${{ inputs.dress_source }}
           MIN_WEQ_VERSION: ${{ inputs.min_weq_version }}
+          NT_HELPER_TOKEN: ${{ secrets.NT_HELPER_TOKEN }}
+          WEQ_DRESS_ENCRYPTION_KEY: ${{ secrets.WEQ_DRESS_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          args=(--source-repo "${{ github.repository_owner }}/nt_helper" --tools .tools/WeQ)
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            args+=(--skip-unchanged)
+          else
+            args+=(--min-weq-version "$MIN_WEQ_VERSION")
+            if [[ -n "$DRESS_SOURCE" ]]; then
+              [[ "$DRESS_SOURCE" =~ ^[a-f0-9]{40}$ ]]
+              args+=(--ref "$DRESS_SOURCE")
+            fi
+          fi
+          node scripts/check-dress-source.mjs "${args[@]}"
+      - name: Checkout private dress snapshot
+        id: checkout_dress
+        if: ${{ steps.check_dress.outputs.needs_update == 'true' }}
+        continue-on-error: ${{ github.event_name == 'schedule' }}
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ github.repository_owner }}/nt_helper
+          ref: ${{ steps.check_dress.outputs.commit_sha }}
+          token: ${{ secrets.NT_HELPER_TOKEN }}
+          path: .private-dress
+          persist-credentials: false
+          sparse-checkout: resources/dress
+      - name: Stage dress index
+        id: stage_dress
+        if: ${{ steps.check_dress.outputs.needs_update == 'true' && steps.checkout_dress.outcome == 'success' }}
+        continue-on-error: ${{ github.event_name == 'schedule' }}
+        env:
+          MIN_WEQ_VERSION: ${{ steps.check_dress.outputs.min_weq_version }}
           PREFLIGHT: ${{ inputs.preflight_only }}
           WEQ_DRESS_ENCRYPTION_KEY: ${{ secrets.WEQ_DRESS_ENCRYPTION_KEY }}
         run: |
@@ -119,13 +141,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           WEQ_RELEASE_SIGNING_KEY: ${{ secrets.WEQ_RELEASE_SIGNING_KEY }}
+          DRESS_STAGED: ${{ steps.stage_dress.outcome == 'success' }}
         run: |
           set -euo pipefail
-          if [[ "$PACKS" == both ]]; then
-            tracks=(dress market-emoji)
-          else
-            tracks=("$PACKS")
+          tracks=()
+          if [[ "$DRESS_STAGED" == true ]]; then
+            tracks+=(dress)
+          fi
+          if [[ "$PACKS" != dress ]]; then
+            tracks+=(market-emoji)
+          fi
+          if [[ "${#tracks[@]}" -eq 0 ]]; then
+            echo '无可发布的增强包'
+            exit 0
           fi
           export WEQ_RESOURCE_TAGS
           WEQ_RESOURCE_TAGS=$(node scripts/publish-resource-assets.mjs "${tracks[@]}")
           node .tools/WeQ/scripts/publish-release-feed.mjs
+      - name: Report scheduled dress auto-sync failure
+        if: ${{ github.event_name == 'schedule' && (steps.check_dress.outcome == 'failure' || steps.checkout_dress.outcome == 'failure' || steps.stage_dress.outcome == 'failure') }}
+        run: |
+          echo '::error::装扮离线索引自动检查或打包失败（请检查 NT_HELPER_TOKEN、WEQ_DRESS_ENCRYPTION_KEY 或上游采集产物）；商城表情目录已正常处理。'
+          exit 1
