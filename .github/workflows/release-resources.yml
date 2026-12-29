@@ -39,6 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     env:
       PACKS: ${{ github.event_name == 'schedule' && 'both' || inputs.packs }}
     steps:
@@ -54,10 +55,10 @@ jobs:
           submodules: recursive
       - uses: actions/setup-node@v6
         with:
-          node-version: 22
-      - uses: pnpm/action-setup@v4
+          node-version: 24
+      - uses: pnpm/action-setup@v5
         with:
-          version: 12.8.1
+          version: 12.30.1
       - run: pnpm --dir .tools/WeQ install --filter @weq/network --frozen-lockfile --ignore-scripts
       - name: Verify the shared tools support the unified index
         run: node --input-type=module -e 'import { RESOURCE_FEED_TAG } from "./.tools/WeQ/packages/network/src/release_metadata.mjs"; if (RESOURCE_FEED_TAG !== "weq-resource-feed") process.exit(1)'
@@ -66,14 +67,25 @@ jobs:
         env:
           WEQ_RELEASE_SIGNING_KEY: ${{ secrets.WEQ_RELEASE_SIGNING_KEY }}
         run: node .tools/WeQ/scripts/publish-release-feed.mjs --check-key
+      - name: Mint nt_helper read token via GitHub App
+        id: nt_helper_app_token
+        if: ${{ env.PACKS != 'market-emoji' && (vars.NT_HELPER_APP_CLIENT_ID != '' || secrets.NT_HELPER_APP_CLIENT_ID != '') }}
+        continue-on-error: ${{ github.event_name == 'schedule' }}
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.NT_HELPER_APP_CLIENT_ID || secrets.NT_HELPER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.NT_HELPER_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: nt_helper
+          permission-contents: read
       - name: Check dress source updates
         id: check_dress
-        if: ${{ env.PACKS != 'market-emoji' }}
+        if: ${{ env.PACKS != 'market-emoji' && steps.nt_helper_app_token.outcome != 'failure' }}
         continue-on-error: ${{ github.event_name == 'schedule' }}
         env:
           DRESS_SOURCE: ${{ inputs.dress_source }}
           MIN_WEQ_VERSION: ${{ inputs.min_weq_version }}
-          NT_HELPER_TOKEN: ${{ secrets.NT_HELPER_TOKEN }}
+          NT_HELPER_TOKEN: ${{ steps.nt_helper_app_token.outputs.token || secrets.NT_HELPER_TOKEN }}
           WEQ_DRESS_ENCRYPTION_KEY: ${{ secrets.WEQ_DRESS_ENCRYPTION_KEY }}
         run: |
           set -euo pipefail
@@ -96,7 +108,7 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/nt_helper
           ref: ${{ steps.check_dress.outputs.commit_sha }}
-          token: ${{ secrets.NT_HELPER_TOKEN }}
+          token: ${{ steps.nt_helper_app_token.outputs.token || secrets.NT_HELPER_TOKEN }}
           path: .private-dress
           persist-credentials: false
           sparse-checkout: resources/dress
@@ -159,7 +171,7 @@ jobs:
           WEQ_RESOURCE_TAGS=$(node scripts/publish-resource-assets.mjs "${tracks[@]}")
           node .tools/WeQ/scripts/publish-release-feed.mjs
       - name: Report scheduled dress auto-sync failure
-        if: ${{ github.event_name == 'schedule' && (steps.check_dress.outcome == 'failure' || steps.checkout_dress.outcome == 'failure' || steps.stage_dress.outcome == 'failure') }}
+        if: ${{ github.event_name == 'schedule' && (steps.nt_helper_app_token.outcome == 'failure' || steps.check_dress.outcome == 'failure' || steps.checkout_dress.outcome == 'failure' || steps.stage_dress.outcome == 'failure') }}
         run: |
-          echo '::error::装扮离线索引自动检查或打包失败（请检查 NT_HELPER_TOKEN、WEQ_DRESS_ENCRYPTION_KEY 或上游采集产物）；商城表情目录已正常处理。'
+          echo '::error::装扮离线索引自动检查或打包失败（请检查 GitHub App 凭据、NT_HELPER_TOKEN、WEQ_DRESS_ENCRYPTION_KEY 或上游采集产物）；商城表情目录已正常处理。'
           exit 1

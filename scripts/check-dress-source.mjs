@@ -43,7 +43,7 @@ export function evaluateDressSource({ priorDescriptor, keyId, minWeqVersion, blo
 }
 
 async function fetchGitHubJson(url, token, sourceRepo, fetchImpl = fetch) {
-  if (!token) throw new Error(`缺少 NT_HELPER_TOKEN，无法读取私有仓 ${sourceRepo}`);
+  if (!token) throw new Error(`缺少读取私有仓 ${sourceRepo} 的凭据（请配置 GitHub App 凭据或 NT_HELPER_TOKEN）`);
   const res = await fetchImpl(url, {
     signal: AbortSignal.timeout(30_000),
     headers: {
@@ -54,7 +54,7 @@ async function fetchGitHubJson(url, token, sourceRepo, fetchImpl = fetch) {
     },
   });
   if (res.status === 401 || res.status === 403)
-    throw new Error(`读取私有仓 ${sourceRepo} 失败（HTTP ${res.status}），请检查 NT_HELPER_TOKEN 是否有效或已过期`);
+    throw new Error(`读取私有仓 ${sourceRepo} 失败（HTTP ${res.status}），请检查 GitHub App 凭据或 NT_HELPER_TOKEN 是否有效或已过期`);
   if (!res.ok) throw new Error(`读取私有仓 ${sourceRepo} 失败（HTTP ${res.status}）`);
   return res.json();
 }

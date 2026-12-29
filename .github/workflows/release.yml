@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 24
       - name: Checkout shared release tools
         uses: actions/checkout@v6
         with:
@@ -44,9 +44,9 @@ jobs:
           path: .tools/WeQ
           persist-credentials: false
           submodules: recursive
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
         with:
-          version: 12.8.1
+          version: 12.30.1
       - run: pnpm --dir .tools/WeQ install --filter @weq/network --frozen-lockfile --ignore-scripts
       - name: Verify metadata signer before publishing
         if: ${{ !inputs.preflight_only }}
